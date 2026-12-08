@@ -21,6 +21,8 @@ import { CatalogRouteGuard } from 'src/components/admin/catalog-route-guard';
 import { UsersRouteGuard } from 'src/components/admin/users-route-guard';
 import { QuotesRouteGuard } from 'src/components/admin/quotes-route-guard';
 import { SecretLinksRouteGuard } from 'src/components/admin/secret-links-route-guard';
+import { AttendanceRouteGuard } from 'src/components/admin/attendance-route-guard';
+import { AttendancePage } from 'src/pages/admin/attendance-page';
 import { TejabanShell } from 'src/tejaban/tejaban-module';
 import { TejabanRouteChildren } from '@tejaban/routes';
 
@@ -78,6 +80,14 @@ export function Router() {
             <SecretLinksRouteGuard>
               <TiwaterSecretLinksPage />
             </SecretLinksRouteGuard>
+          }
+        />
+        <Route
+          path="asistencia"
+          element={
+            <AttendanceRouteGuard>
+              <AttendancePage />
+            </AttendanceRouteGuard>
           }
         />
         <Route

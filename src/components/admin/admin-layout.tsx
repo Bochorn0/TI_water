@@ -24,6 +24,7 @@ import RequestQuoteIcon from '@mui/icons-material/RequestQuote';
 import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
+import FingerprintIcon from '@mui/icons-material/Fingerprint';
 import SearchIcon from '@mui/icons-material/Search';
 import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNoneOutlined';
 import { useAuth } from 'src/auth/auth-context';
@@ -33,6 +34,7 @@ import {
   canManageTiwaterCatalog,
   canManageTiwaterQuotes,
   canManageUsersAndRoles,
+  canViewAttendance,
 } from 'src/auth/permissions';
 import { quoteService } from 'src/services/quote.service';
 import { Header } from 'src/components/header/header';
@@ -62,6 +64,7 @@ export function AdminLayout() {
   const showQuotes = canManageTiwaterQuotes(user);
   const showSecretLinks = canManageSecretLinks(user);
   const showUsers = canManageUsersAndRoles(user);
+  const showAttendance = canViewAttendance(user);
 
   useEffect(() => {
     if (!showQuotes) {
@@ -113,6 +116,13 @@ export function AdminLayout() {
         match: (p) => p.startsWith('/admin/enlaces'),
       },
       {
+        label: 'Asistencia',
+        path: '/admin/asistencia',
+        icon: <FingerprintIcon />,
+        show: showAttendance,
+        match: (p) => p.startsWith('/admin/asistencia'),
+      },
+      {
         label: 'Usuarios',
         path: '/admin/usuarios',
         icon: <PeopleOutlineIcon />,
@@ -134,7 +144,7 @@ export function AdminLayout() {
         match: (p) => p.startsWith('/admin/ajustes'),
       },
     ],
-    [showCatalog, showQuotes, showSecretLinks, showUsers],
+    [showAttendance, showCatalog, showQuotes, showSecretLinks, showUsers],
   );
 
   const visibleNav = navItems.filter((n) => n.show);

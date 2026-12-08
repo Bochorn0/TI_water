@@ -17,6 +17,11 @@ export function canManageTiwaterCatalog(user: AuthUser | null): boolean {
 }
 
 /** Users & roles API routes require /usuarios (admin role includes it in seeded permissions). */
+/** Hik-Connect attendance. Admin only; credentials stay on the API server. */
+export function canViewAttendance(user: AuthUser | null): boolean {
+  return isAdmin(user);
+}
+
 export function canManageUsersAndRoles(user: AuthUser | null): boolean {
   if (!user?.role) return false;
   if (isAdmin(user)) return true;
