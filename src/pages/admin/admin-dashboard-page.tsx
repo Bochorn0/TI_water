@@ -20,6 +20,7 @@ import { productService } from 'src/services/product.service';
 import { quoteService } from 'src/services/quote.service';
 import { getSiteHitsLast7Days } from 'src/utils/site-visits';
 import {
+  canManageInventory,
   canManageTiwaterCatalog,
   canManageTiwaterQuotes,
   canManageUsersAndRoles,
@@ -36,6 +37,7 @@ type ProductStats = {
 export function AdminDashboardPage() {
   const { user } = useAuth();
   const showCatalog = canManageTiwaterCatalog(user);
+  const showInventory = canManageInventory(user);
   const showQuotes = canManageTiwaterQuotes(user);
   const showUsers = canManageUsersAndRoles(user);
 
@@ -340,6 +342,18 @@ export function AdminDashboardPage() {
                       Añadir producto
                     </Button>
                   </>
+                )}
+                {showInventory && (
+                  <Button
+                    component={RouterLink}
+                    to="/admin/inventario"
+                    variant="outlined"
+                    size="large"
+                    fullWidth
+                    sx={{ py: 1.5, borderRadius: 2 }}
+                  >
+                    Ir a inventario
+                  </Button>
                 )}
                 {showUsers && (
                   <Button

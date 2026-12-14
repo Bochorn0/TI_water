@@ -22,7 +22,14 @@ import { UsersRouteGuard } from 'src/components/admin/users-route-guard';
 import { QuotesRouteGuard } from 'src/components/admin/quotes-route-guard';
 import { SecretLinksRouteGuard } from 'src/components/admin/secret-links-route-guard';
 import { AttendanceRouteGuard } from 'src/components/admin/attendance-route-guard';
+import { InventoryRouteGuard } from 'src/components/admin/inventory-route-guard';
 import { AttendancePage } from 'src/pages/admin/attendance-page';
+import { InventorySectionLayout } from 'src/pages/admin/inventory/inventory-section-layout';
+import { InventoryStockPage } from 'src/pages/admin/inventory/inventory-stock-page';
+import { InventoryProductsPage } from 'src/pages/admin/inventory/inventory-products-page';
+import { InventoryWarehousesPage } from 'src/pages/admin/inventory/inventory-warehouses-page';
+import { InventoryMovementsPage } from 'src/pages/admin/inventory/inventory-movements-page';
+import { InventoryDeliveriesPage } from 'src/pages/admin/inventory/inventory-deliveries-page';
 import { TejabanShell } from 'src/tejaban/tejaban-module';
 import { TejabanRouteChildren } from '@tejaban/routes';
 
@@ -66,6 +73,20 @@ export function Router() {
             </CatalogRouteGuard>
           }
         />
+        <Route
+          path="inventario"
+          element={
+            <InventoryRouteGuard>
+              <InventorySectionLayout />
+            </InventoryRouteGuard>
+          }
+        >
+          <Route index element={<InventoryStockPage />} />
+          <Route path="productos" element={<InventoryProductsPage />} />
+          <Route path="almacenes" element={<InventoryWarehousesPage />} />
+          <Route path="entregas" element={<InventoryDeliveriesPage />} />
+          <Route path="movimientos" element={<InventoryMovementsPage />} />
+        </Route>
         <Route
           path="cotizaciones"
           element={

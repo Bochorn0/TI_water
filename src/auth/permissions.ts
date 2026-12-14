@@ -9,6 +9,13 @@ function isAdmin(user: AuthUser | null): boolean {
   return user?.role?.name?.toLowerCase() === 'admin';
 }
 
+/** Operational inventory (warehouses, stock ledger). API requires /inventario. */
+export function canManageInventory(user: AuthUser | null): boolean {
+  if (!user?.role) return false;
+  if (isAdmin(user)) return true;
+  return permSet(user).has('/inventario');
+}
+
 /** Catalog CRUD in API requires role admin or permission /tiwater-catalog (after migration 021). */
 export function canManageTiwaterCatalog(user: AuthUser | null): boolean {
   if (!user?.role) return false;
