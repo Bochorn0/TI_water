@@ -50,7 +50,8 @@ const emptyCreateForm = (): CreateRoleForm => ({
 
 /**
  * Panel rows aligned with the admin sidebar. API paths:
- * - /tiwater-catalog → Catálogo
+ * - /tiwater-catalog → Catálogo comercial
+ * - /inventario → Inventarios y almacenes
  * - /tiwater-quotes → Cotizaciones
  * - /usuarios → Usuarios y Roles (misma ruta en API para /users y /roles)
  */
@@ -60,6 +61,12 @@ const TIWATER_PANEL_ROWS: { id: string; path: string; title: string; description
     path: '/tiwater-catalog',
     title: 'Catálogo',
     description: 'Productos en el panel: listado, alta, edición y baja.',
+  },
+  {
+    id: 'inventory',
+    path: '/inventario',
+    title: 'Inventario',
+    description: 'Almacenes, existencias, movimientos y traspasos.',
   },
   {
     id: 'quotes',
@@ -419,7 +426,7 @@ export function AdminRolesPage() {
             Acceso al panel TI Water
           </Typography>
           <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2 }}>
-            Cuatro módulos del panel; Usuarios y Roles comparten el permiso{' '}
+            Módulos del panel; Usuarios y Roles comparten el permiso{' '}
             <strong>/usuarios</strong> en la API. Las rutas heredadas de otros sistemas se conservan al
             guardar aunque no aparezcan aquí.
           </Typography>

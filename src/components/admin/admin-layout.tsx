@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import WarehouseOutlinedIcon from '@mui/icons-material/WarehouseOutlined';
 import RequestQuoteIcon from '@mui/icons-material/RequestQuote';
 import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline';
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined';
@@ -30,6 +31,7 @@ import NotificationsNoneOutlinedIcon from '@mui/icons-material/NotificationsNone
 import { useAuth } from 'src/auth/auth-context';
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined';
 import {
+  canManageInventory,
   canManageSecretLinks,
   canManageTiwaterCatalog,
   canManageTiwaterQuotes,
@@ -61,6 +63,7 @@ export function AdminLayout() {
   const [pendingQuotes, setPendingQuotes] = useState<number | null>(null);
 
   const showCatalog = canManageTiwaterCatalog(user);
+  const showInventory = canManageInventory(user);
   const showQuotes = canManageTiwaterQuotes(user);
   const showSecretLinks = canManageSecretLinks(user);
   const showUsers = canManageUsersAndRoles(user);
@@ -100,6 +103,13 @@ export function AdminLayout() {
         icon: <Inventory2OutlinedIcon />,
         show: showCatalog,
         match: (p) => p.startsWith('/admin/catalogo'),
+      },
+      {
+        label: 'Inventario',
+        path: '/admin/inventario',
+        icon: <WarehouseOutlinedIcon />,
+        show: showInventory,
+        match: (p) => p.startsWith('/admin/inventario'),
       },
       {
         label: 'Cotizaciones',
@@ -144,7 +154,7 @@ export function AdminLayout() {
         match: (p) => p.startsWith('/admin/ajustes'),
       },
     ],
-    [showAttendance, showCatalog, showQuotes, showSecretLinks, showUsers],
+    [showAttendance, showCatalog, showInventory, showQuotes, showSecretLinks, showUsers],
   );
 
   const visibleNav = navItems.filter((n) => n.show);

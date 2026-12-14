@@ -42,6 +42,9 @@ const MIGRATIONS = [
   'scripts/migrations/029_seed_tejaban_menu.sql',
   'scripts/migrations/030_add_el_tejaban_permissions.sql',
   'scripts/migrations/031_seed_tejaban_ubereats_menu_items.sql',
+  'scripts/migrations/032_create_inventory_tables.sql',
+  'scripts/migrations/033_add_inventory_permission.sql',
+  'scripts/migrations/034_create_inventory_deliveries.sql',
 ];
 
 const ENSURE_LEDGER_SQL = `
