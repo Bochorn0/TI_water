@@ -1,4 +1,6 @@
+import bcrypt from 'bcrypt';
 import InventoryModel, { InventoryError } from '../models/postgres/inventory.model.js';
+import UserModel from '../models/postgres/user.model.js';
 
 function sendError(res, error, duplicateMessage) {
   if (error instanceof InventoryError || error.status) {
@@ -127,6 +129,96 @@ function productPayload(body, { partial = false } = {}) {
   if (!partial || body.minStock != null) payload.minStock = money(body.minStock, 'El stock mínimo');
   if (!partial || body.isActive != null) payload.isActive = body.isActive !== false;
   return payload;
+}
+
+function importRowError(error) {
+  if (error instanceof InventoryError || error.status) return error.message;
+  if (error.code === '23505') return 'Ya existe un producto con ese SKU o código de barras';
+  return 'No se pudo guardar la fila';
+}
+
+function readImportRows(body) {
+  const rows = Array.isArray(body?.rows) ? body.rows : null;
+  if (!rows || rows.length === 0) {
+    throw new InventoryError(400, 'El archivo no tiene productos');
+  }
+  if (rows.length > 1000) {
+    throw new InventoryError(400, 'La plantilla acepta hasta 1000 productos por archivo');
+  }
+  return rows;
+}
+
+async function classifyImportRows(rows) {
+  const plan = [];
+  const errors = [];
+  for (const [index, row] of rows.entries()) {
+    const line = Number(row?.row) || index + 2;
+    try {
+      const body = row || {};
+      if (!String(body.sku || '').trim()) throw new InventoryError(400, 'El SKU es obligatorio');
+      if (!String(body.name || '').trim()) throw new InventoryError(400, 'El nombre es obligatorio');
+      const payload = productPayload(body);
+      const categoryName = typeof body.categoryName === 'string' ? body.categoryName.trim() : '';
+      const existing = await InventoryModel.findProductBySku(payload.sku);
+      plan.push({ line, payload, categoryName, existing });
+    } catch (error) {
+      errors.push({ row: line, message: importRowError(error) });
+    }
+  }
+  return { plan, errors };
+}
+
+async function assertImporterPassword(req) {
+  const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+  if (!password) {
+    throw new InventoryError(401, 'Escribe tu contraseña para confirmar la carga');
+  }
+  const user = await UserModel.findById(req.user?.id);
+  if (!user?.password) throw new InventoryError(401, 'No se pudo verificar la contraseña');
+  const matches = await bcrypt.compare(password, user.password);
+  if (!matches) throw new InventoryError(401, 'La contraseña no coincide');
+}
+
+export async function previewImport(req, res) {
+  try {
+    const rows = readImportRows(req.body);
+    const { plan, errors } = await classifyImportRows(rows);
+    return res.json({
+      created: plan.filter((item) => !item.existing).length,
+      updated: plan.filter((item) => item.existing).length,
+      errors,
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
+}
+
+export async function importProducts(req, res) {
+  try {
+    await assertImporterPassword(req);
+    const rows = readImportRows(req.body);
+    const { plan, errors } = await classifyImportRows(rows);
+    const result = { created: 0, updated: 0, errors };
+    for (const item of plan) {
+      try {
+        item.payload.categoryId = item.categoryName
+          ? (await InventoryModel.createCategory(item.categoryName)).id
+          : null;
+        if (item.existing) {
+          await InventoryModel.updateProduct(item.existing.id, item.payload);
+          result.updated += 1;
+        } else {
+          await InventoryModel.createProduct(item.payload);
+          result.created += 1;
+        }
+      } catch (error) {
+        result.errors.push({ row: item.line, message: importRowError(error) });
+      }
+    }
+    return res.json(result);
+  } catch (error) {
+    return sendError(res, error);
+  }
 }
 
 export async function createProduct(req, res) {

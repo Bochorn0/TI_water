@@ -420,6 +420,16 @@ class InventoryModel {
     return mapProduct(rows[0]);
   }
 
+  static async findProductBySku(sku) {
+    const clean = cleanText(sku)?.toUpperCase();
+    if (!clean) return null;
+    const { rows } = await query(
+      `SELECT id FROM inventory_products WHERE UPPER(sku) = $1 LIMIT 1`,
+      [clean],
+    );
+    return rows[0] ? this.getProduct(rows[0].id) : null;
+  }
+
   static async createProduct(data) {
     const sku = cleanText(data.sku)?.toUpperCase();
     const name = cleanText(data.name);

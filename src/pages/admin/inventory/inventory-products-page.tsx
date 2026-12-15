@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import {
   Autocomplete,
@@ -20,11 +20,14 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
+import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
 import { AdminDataTable, type AdminColumnDef } from 'src/components/admin/AdminDataTable';
 import { inventoryService } from 'src/services/inventory.service';
 import type { InventoryCategory, InventoryProduct } from 'src/types/inventory.types';
 import { getApiErrorMessage } from 'src/utils/api-error';
 import { UNIT_OPTIONS, formatMoney, formatQty } from './inventory-format';
+import { downloadProductTemplate, parseProductWorkbook, type ProductImportRow } from './inventory-excel';
 
 type ProductForm = {
   sku: string;
@@ -66,6 +69,16 @@ export function InventoryProductsPage() {
   const [form, setForm] = useState<ProductForm>(emptyForm);
   const [useNewCategory, setUseNewCategory] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importErrors, setImportErrors] = useState<{ row: number; message: string }[] | null>(null);
+  const [pendingImport, setPendingImport] = useState<{
+    rows: ProductImportRow[];
+    parseErrors: { row: number; message: string }[];
+  } | null>(null);
+  const [importPassword, setImportPassword] = useState('');
+  const [importPreview, setImportPreview] = useState<{ created: number; updated: number } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const importToken = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -162,6 +175,70 @@ export function InventoryProductsPage() {
     }
   };
 
+  const closeImport = () => {
+    if (importing) return;
+    importToken.current += 1;
+    setPendingImport(null);
+    setImportPassword('');
+    setImportPreview(null);
+  };
+
+  const prepareImport = async (file: File) => {
+    setImporting(true);
+    const token = importToken.current + 1;
+    importToken.current = token;
+    try {
+      const parsed = await parseProductWorkbook(file);
+      if (importToken.current !== token) return;
+      if (parsed.rows.length === 0) {
+        if (parsed.errors.length) setImportErrors(parsed.errors);
+        toast.error(parsed.errors.length ? 'Ninguna fila se pudo leer' : 'El archivo no tiene productos');
+        return;
+      }
+      setImportPassword('');
+      setImportPreview(null);
+      setPendingImport({ rows: parsed.rows, parseErrors: parsed.errors });
+      const preview = await inventoryService.previewImport(parsed.rows);
+      if (importToken.current !== token) return;
+      setImportPreview({ created: preview.created, updated: preview.updated });
+    } catch (err) {
+      if (importToken.current !== token) return;
+      const parsed = err instanceof Error && !('response' in err) ? err.message : '';
+      toast.error(parsed || getApiErrorMessage(err, 'No se pudo leer el Excel'));
+      setPendingImport(null);
+    } finally {
+      if (importToken.current === token) setImporting(false);
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!pendingImport) return;
+    if (!importPassword.trim()) {
+      toast.error('Escribe tu contraseña para confirmar la carga');
+      return;
+    }
+    setImporting(true);
+    try {
+      const result = await inventoryService.importProducts(pendingImport.rows, importPassword);
+      const errors = [...pendingImport.parseErrors, ...result.errors];
+      const summary = `${result.created} creados, ${result.updated} reemplazados`;
+      setPendingImport(null);
+      setImportPassword('');
+      setImportPreview(null);
+      if (errors.length) {
+        setImportErrors(errors);
+        toast.warning(`${summary}. ${errors.length} fila(s) no se guardaron.`);
+      } else {
+        toast.success(summary);
+      }
+      await load();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'No se pudo cargar el Excel'));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const setActive = async (rows: InventoryProduct[], isActive: boolean) => {
     try {
       await Promise.all(rows.map((row) => inventoryService.updateProduct(row.id, { isActive })));
@@ -194,8 +271,35 @@ export function InventoryProductsPage() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 2, flexWrap: 'wrap' }}>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void prepareImport(file);
+          }}
+        />
+        <Button
+          variant="outlined"
+          startIcon={<FileDownloadOutlinedIcon />}
+          onClick={() => void downloadProductTemplate()}
+          disabled={importing}
+        >
+          Descargar plantilla
+        </Button>
+        <Button
+          variant="outlined"
+          startIcon={<UploadFileOutlinedIcon />}
+          onClick={() => fileRef.current?.click()}
+          disabled={importing}
+        >
+          Cargar Excel
+        </Button>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate} disabled={importing}>
           Nuevo producto
         </Button>
       </Box>
@@ -247,6 +351,62 @@ export function InventoryProductsPage() {
           </>
         )}
       />
+
+      <Dialog open={Boolean(pendingImport)} onClose={closeImport} fullWidth maxWidth="sm">
+        <DialogTitle>Confirmar carga</DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" sx={{ mb: 2 }}>
+            Los productos cuyo SKU ya existe se reemplazan: nombre, código, precios, categoría y marca. Las
+            existencias no cambian.
+          </Typography>
+          <Typography variant="body2" sx={{ mb: 2 }}>
+            {importPreview
+              ? `${importPreview.created} nuevos y ${importPreview.updated} se reemplazan.`
+              : 'Revisando el archivo…'}
+            {pendingImport?.parseErrors.length
+              ? ` ${pendingImport.parseErrors.length} fila(s) no se leyeron y no se aplicarán.`
+              : ''}
+          </Typography>
+          <TextField
+            label="Tu contraseña"
+            type="password"
+            value={importPassword}
+            onChange={(event) => setImportPassword(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                void confirmImport();
+              }
+            }}
+            autoComplete="current-password"
+            autoFocus
+            fullWidth
+            helperText="La pide el sistema para confirmar que tú autorizas el reemplazo."
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeImport} disabled={importing}>
+            Cancelar
+          </Button>
+          <Button variant="contained" onClick={() => void confirmImport()} disabled={importing || !importPreview}>
+            Reemplazar productos
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(importErrors)} onClose={() => setImportErrors(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Filas no cargadas</DialogTitle>
+        <DialogContent dividers>
+          {importErrors?.map((error) => (
+            <Typography key={`${error.row}-${error.message}`} variant="body2" sx={{ mb: 1 }}>
+              Fila {error.row}: {error.message}
+            </Typography>
+          ))}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setImportErrors(null)}>Cerrar</Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={open} onClose={saving ? undefined : () => setOpen(false)} fullWidth maxWidth="md">
         <DialogTitle>{editing ? 'Editar producto' : 'Nuevo producto'}</DialogTitle>
