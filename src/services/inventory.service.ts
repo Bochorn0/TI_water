@@ -23,6 +23,20 @@ export const inventoryService = {
 
   createProduct: (data: object) => v1Post<{ product: InventoryProduct }>(`${base}/products`, data),
 
+  previewImport: (rows: object[]) =>
+    v1Post<{
+      created: number;
+      updated: number;
+      errors: { row: number; message: string }[];
+    }>(`${base}/products/import/preview`, { rows }),
+
+  importProducts: (rows: object[], password: string) =>
+    v1Post<{
+      created: number;
+      updated: number;
+      errors: { row: number; message: string }[];
+    }>(`${base}/products/import`, { rows, password }),
+
   updateProduct: (id: number, data: object) =>
     v1Patch<{ product: InventoryProduct }>(`${base}/products/${id}`, data),
 

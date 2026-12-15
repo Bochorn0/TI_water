@@ -9,6 +9,8 @@ import {
   deleteProduct,
   deleteWarehouse,
   getProduct,
+  importProducts,
+  previewImport,
   cancelDelivery,
   createDelivery,
   getDelivery,
@@ -35,6 +37,8 @@ router.patch('/categories/:id', updateCategory);
 router.delete('/categories/:id', deleteCategory);
 
 router.get('/products', listProducts);
+router.post('/products/import/preview', previewImport);
+router.post('/products/import', importProducts);
 router.post('/products', createProduct);
 router.get('/products/:id', getProduct);
 router.patch('/products/:id', updateProduct);
